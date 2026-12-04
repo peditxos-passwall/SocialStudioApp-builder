@@ -105,8 +105,7 @@ jobs:
       - name: "Build Android (Debug)"
         if: github.event_name != 'release'
         working-directory: SocialStudioApp
-        run: |
-          ~/.cargo/bin/cargo tauri android build -- --debug --verbose 2>&1 | tee build.log
+        run: ~/.cargo/bin/cargo tauri android build --verbose
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -115,7 +114,7 @@ jobs:
       - name: "Build Android (Release AAB)"
         if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         working-directory: SocialStudioApp
-        run: ~/.cargo/bin/cargo tauri android build -- --release --bundles appbundle --verbose
+        run: ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -132,7 +131,24 @@ jobs:
       - name: "Build Android (Release AAB)"
         if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         working-directory: SocialStudioApp
-        run: ~/.cargo/bin/cargo tauri android build -- --release --bundles appbundle --verbose
+        run: ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: "Upload Build Log"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: SocialStudioApp/build.log
+          retention-days: 30
+
+      - name: "Build Android (Release AAB)"
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        working-directory: SocialStudioApp
+        run: ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
