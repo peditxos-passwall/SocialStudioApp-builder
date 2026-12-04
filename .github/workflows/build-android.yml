@@ -1,0 +1,184 @@
+name: Build Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref to build (branch, tag, commit)'
+        required: true
+        default: 'master'
+        type: choice
+        options:
+          - master
+          - main
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: 20
+  RUST_VERSION: stable
+  JAVA_VERSION: 21
+
+jobs:
+  android-build:
+    name: Android Build (APK + AAB)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout source code (from peditx repo)
+        uses: actions/checkout@v4
+        with:
+          repository: peditx/SocialStudioApp
+          token: ${{ secrets.PEDITX_PAT }}
+          ref: ${{ github.event.inputs.ref || github.ref_name }}
+          fetch-depth: 0
+          path: SocialStudioApp
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: SocialStudioApp/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+
+      - name: Cache Rust dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            SocialStudioApp/target
+          key: rust-${{ runner.os }}-${{ hashFiles('SocialStudioApp/src-tauri/Cargo.lock') }}
+          restore-keys: |
+            rust-${{ runner.os }}-
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          packages: platforms;android-34 build-tools;34.0.0 ndk;26.1.10909125
+          accept-android-sdk-licenses: true
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev \
+            librsvg2-dev patchelf clang lld
+
+      - name: Install npm dependencies
+        working-directory: SocialStudioApp
+        run: npm install --legacy-peer-deps
+
+      - name: Build frontend
+        working-directory: SocialStudioApp
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      - name: Decode Keystore (Release only)
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        working-directory: SocialStudioApp
+        run: |
+          mkdir -p src-tauri/gen/android/app/keystore
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > src-tauri/gen/android/app/keystore/release.keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+      - name: Build Android (Debug)
+        if: github.event_name != 'release'
+        working-directory: SocialStudioApp
+        run: |
+          ~/.cargo/bin/cargo tauri android build -- --debug
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Build Android (Release AAB)
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        working-directory: SocialStudioApp
+        run: |
+          ~/.cargo/bin/cargo tauri android build -- --release --bundles appbundle
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Upload Debug Artifacts
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug
+          path: SocialStudioApp/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          retention-days: 30
+
+      - name: Upload Release Artifacts
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: |
+            SocialStudioApp/src-tauri/gen/android/app/build/outputs/bundle/**/*.aab
+            SocialStudioApp/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          retention-days: 30
+
+      - name: Create Release Assets (on tag)
+        if: github.event_name == 'release'
+        working-directory: SocialStudioApp
+        run: |
+          mkdir -p release-assets
+          cp src-tauri/gen/android/app/build/outputs/bundle/**/*.aab release-assets/
+          cp src-tauri/gen/android/app/build/outputs/apk/**/*.apk release-assets/
+          ls -la release-assets/
+
+  release-to-peditx:
+    name: Release to peditx account
+    needs: android-build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Release Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: android-release
+          path: artifacts
+
+      - name: Upload to GitHub Release (peditx account)
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            artifacts/**/*.aab
+            artifacts/**/*.apk
+          token: ${{ secrets.PEDITX_PAT }}
+          repository: peditx/SocialStudioApp
+
+      - name: Upload to Google Play Store
+        if: env.GOOGLE_PLAY_SERVICE_ACCOUNT != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+          packageName: com.peditx.socialstudio
+          releaseFiles: artifacts/**/*.aab
+          track: production
+          status: completed
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT }}
