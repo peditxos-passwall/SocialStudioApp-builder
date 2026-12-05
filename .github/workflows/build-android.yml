@@ -21,6 +21,7 @@ env:
   NODE_VERSION: 20
   RUST_VERSION: stable
   JAVA_VERSION: 21
+  ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
 
 jobs:
   android-build:
@@ -77,10 +78,6 @@ jobs:
           packages: platforms;android-34 build-tools;34.0.0 ndk;26.1.10909125
           accept-android-sdk-licenses: true
 
-      - name: "Set ANDROID_NDK_HOME"
-        run: |
-          echo "ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/26.1.10909125" >> $GITHUB_ENV
-
       - name: "Install system dependencies"
         run: |
           sudo apt-get update && sudo apt-get install -y \
@@ -109,10 +106,9 @@ jobs:
       - name: "Build Android (Debug)"
         if: github.event_name != 'release'
         working-directory: SocialStudioApp
-        run: |
-          export ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/26.1.10909125
-          ~/.cargo/bin/cargo tauri android build --verbose 2>&1 | tee build.log
+        run: ~/.cargo/bin/cargo tauri android build --verbose
         env:
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -120,29 +116,9 @@ jobs:
       - name: "Build Android (Release AAB)"
         if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         working-directory: SocialStudioApp
-        run: |
-          export ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/26.1.10909125
-          ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
+        run: ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-
-      - name: "Upload Build Log"
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: SocialStudioApp/build.log
-          retention-days: 30
-
-      - name: "Build Android (Release AAB)"
-        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
-        working-directory: SocialStudioApp
-        run: |
-          export ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/26.1.10909125
-          ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
-        env:
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
