@@ -77,6 +77,10 @@ jobs:
           packages: platforms;android-34 build-tools;34.0.0 ndk;26.1.10909125
           accept-android-sdk-licenses: true
 
+      - name: "Set ANDROID_NDK_HOME"
+        run: |
+          echo "ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/26.1.10909125" >> $GITHUB_ENV
+
       - name: "Install system dependencies"
         run: |
           sudo apt-get update && sudo apt-get install -y \
@@ -106,6 +110,7 @@ jobs:
         if: github.event_name != 'release'
         working-directory: SocialStudioApp
         run: |
+          export ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/26.1.10909125
           ~/.cargo/bin/cargo tauri android build --verbose 2>&1 | tee build.log
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -115,7 +120,9 @@ jobs:
       - name: "Build Android (Release AAB)"
         if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         working-directory: SocialStudioApp
-        run: ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
+        run: |
+          export ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/26.1.10909125
+          ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -132,7 +139,9 @@ jobs:
       - name: "Build Android (Release AAB)"
         if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         working-directory: SocialStudioApp
-        run: ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
+        run: |
+          export ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/26.1.10909125
+          ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
