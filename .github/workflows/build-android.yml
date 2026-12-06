@@ -107,7 +107,9 @@ jobs:
       - name: "Build Android (Debug)"
         if: github.event_name != 'release'
         working-directory: SocialStudioApp
-        run: ~/.cargo/bin/cargo tauri android build --verbose
+        run: |
+          set -o pipefail
+          ~/.cargo/bin/cargo tauri android build --verbose 2>&1 | tee build.log
         env:
           ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
           NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
@@ -118,7 +120,9 @@ jobs:
       - name: "Build Android (Release AAB)"
         if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         working-directory: SocialStudioApp
-        run: ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
+        run: |
+          set -o pipefail
+          ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose 2>&1 | tee -a build.log
         env:
           ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
           NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
