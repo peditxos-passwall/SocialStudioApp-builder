@@ -22,6 +22,7 @@ env:
   RUST_VERSION: stable
   JAVA_VERSION: 21
   ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
+  NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
 
 jobs:
   android-build:
@@ -109,6 +110,7 @@ jobs:
         run: ~/.cargo/bin/cargo tauri android build --verbose
         env:
           ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
+          NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -119,6 +121,7 @@ jobs:
         run: ~/.cargo/bin/cargo tauri android build --release --bundles appbundle --verbose
         env:
           ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
+          NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
